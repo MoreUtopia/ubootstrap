@@ -1,0 +1,12 @@
+[package]
+name = "ubootstrap"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+alpm = "5.0.2"
+anyhow = "1.0.105"
+env_logger = "0.11.12"
+fs_extra = "1.3.0"
+inquire = "0.9.5"
+log = "0.4.35"
