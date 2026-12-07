@@ -10,15 +10,16 @@ jobs:
   build-and-check:
     name: Build, Lint & Format
     runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Install system dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libalpm-dev pkg-config
+          pacman -Syu --noconfirm --needed base-devel git pacman pkgconf libarchive curl gpgme
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Install rust toolchain
         uses: dtolnay/rust-toolchain@stable
