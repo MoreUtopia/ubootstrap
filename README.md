@@ -8,10 +8,10 @@ A lightweight initramfs builder for the **Utopia Kernel**.
 
 ## Using
 
-- Make sure you have lib-alpm installed
-- Run cargo run --release
+- Make sure you have `lib-alpm` installed
+- Run `cargo run --release`
 - Follow instructions
-- Copy initramfs into Utopia project root
+- Copy `initramfs-$(arch)` into Utopia project root
 
 ## AI Usage
 This project is largely written with AI to ship fast, though it is designed to work reliably.
