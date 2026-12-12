@@ -85,8 +85,8 @@ impl ArchTarget {
             db.add_server(url)?;
         }
 
-        info!("syncing db");
-        handle.syncdbs_mut().update(false)?;
+        info!("syncing db and updating packages(if initramfs exists)");
+        handle.syncdbs_mut().update(true)?;
 
         handle.trans_init(TransFlag::NO_HOOKS)?;
 
@@ -111,6 +111,9 @@ impl ArchTarget {
             .trans_commit()
             .map_err(|e| anyhow::anyhow!("error commiting transaction: {}", e))?;
         handle.trans_release()?;
+
+        info!("removing package cache");
+        fs::remove_dir_all(&self.cache_dir).context("couldn't remove package cache")?;
 
         info!("initramfs ready: {:?}", self.rootfs_dir);
         Ok(())
@@ -141,19 +144,28 @@ pub fn add_uinit(arch: &str) -> Result<()> {
     }
 
     info!("running git pull");
-    let _ = Command::new("git")
+    let git_status = Command::new("git")
         .args(["pull"])
         .current_dir(clone_dir)
         .status()
         .context("couldn't run git pull")?;
 
+    if !git_status.success() {
+        bail!("uinit clonning failed {}", arch);
+    }
+
     let make_task = format!("build_{arch}");
+
     info!("building uinit: cargo make {}", make_task);
-    let _ = Command::new("cargo")
+    let cargo_status = Command::new("cargo")
         .args(["make", &make_task])
         .current_dir(clone_dir)
         .status()
         .context("couldn't run cargo make")?;
+
+    if !cargo_status.success() {
+        bail!("uinit building failed {}", arch);
+    }
 
     let src = clone_dir.join("rootfs");
     info!("copying {:?} -> {}", src, initramfs_dir);
