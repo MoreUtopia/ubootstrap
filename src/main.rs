@@ -36,6 +36,15 @@ impl ArchTarget {
         )
     }
 
+    pub fn aarch64(packages: Vec<String>) -> Self {
+        Self::new(
+            "aarch64",
+            "http://mirror.archlinuxarm.org/aarch64/{}",
+            vec!["core", "extra", "alarm"],
+            packages,
+        )
+    }
+
     fn new(arch: &str, server: &str, repos: Vec<&str>, packages: Vec<String>) -> Self {
         let rootfs_dir = PathBuf::from(format!("initramfs-{arch}"));
         let db_path = rootfs_dir.join("var/lib/pacman");
@@ -76,8 +85,8 @@ impl ArchTarget {
             db.add_server(url)?;
         }
 
-        info!("syncing db");
-        handle.syncdbs_mut().update(false)?;
+        info!("syncing db and updating packages(if initramfs exists)");
+        handle.syncdbs_mut().update(true)?;
 
         handle.trans_init(TransFlag::NO_HOOKS)?;
 
@@ -102,6 +111,9 @@ impl ArchTarget {
             .trans_commit()
             .map_err(|e| anyhow::anyhow!("error commiting transaction: {}", e))?;
         handle.trans_release()?;
+
+        info!("removing package cache");
+        fs::remove_dir_all(&self.cache_dir).context("couldn't remove package cache")?;
 
         info!("initramfs ready: {:?}", self.rootfs_dir);
         Ok(())
@@ -132,19 +144,28 @@ pub fn add_uinit(arch: &str) -> Result<()> {
     }
 
     info!("running git pull");
-    let _ = Command::new("git")
+    let git_status = Command::new("git")
         .args(["pull"])
         .current_dir(clone_dir)
         .status()
         .context("couldn't run git pull")?;
 
+    if !git_status.success() {
+        bail!("uinit clonning failed {}", arch);
+    }
+
     let make_task = format!("build_{arch}");
+
     info!("building uinit: cargo make {}", make_task);
-    let _ = Command::new("cargo")
+    let cargo_status = Command::new("cargo")
         .args(["make", &make_task])
         .current_dir(clone_dir)
         .status()
         .context("couldn't run cargo make")?;
+
+    if !cargo_status.success() {
+        bail!("uinit building failed {}", arch);
+    }
 
     let src = clone_dir.join("rootfs");
     info!("copying {:?} -> {}", src, initramfs_dir);
@@ -160,7 +181,7 @@ pub fn add_uinit(arch: &str) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    let arch = vec!["x86_64", "riscv64"];
+    let arch = vec!["x86_64", "riscv64", "aarch64"];
     let selected_arch = Select::new("choose arch to build initramfs for:", arch).prompt()?;
 
     let optional_pkgs = vec![
@@ -197,6 +218,7 @@ fn main() -> Result<()> {
     let target = match selected_arch {
         "riscv64" => ArchTarget::riscv64(packages),
         "x86_64" => ArchTarget::x86_64(packages),
+        "aarch64" => ArchTarget::aarch64(packages),
         other => anyhow::bail!("unsupported arch: {}", other),
     };
 
