@@ -36,6 +36,15 @@ impl ArchTarget {
         )
     }
 
+    pub fn aarch64(packages: Vec<String>) -> Self {
+        Self::new(
+            "aarch64",
+            "http://mirror.archlinuxarm.org/aarch64/{}",
+            vec!["core", "extra", "alarm"],
+            packages,
+        )
+    }
+
     fn new(arch: &str, server: &str, repos: Vec<&str>, packages: Vec<String>) -> Self {
         let rootfs_dir = PathBuf::from(format!("initramfs-{arch}"));
         let db_path = rootfs_dir.join("var/lib/pacman");
@@ -160,7 +169,7 @@ pub fn add_uinit(arch: &str) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    let arch = vec!["x86_64", "riscv64"];
+    let arch = vec!["x86_64", "riscv64", "aarch64"];
     let selected_arch = Select::new("choose arch to build initramfs for:", arch).prompt()?;
 
     let optional_pkgs = vec![
@@ -197,6 +206,7 @@ fn main() -> Result<()> {
     let target = match selected_arch {
         "riscv64" => ArchTarget::riscv64(packages),
         "x86_64" => ArchTarget::x86_64(packages),
+        "aarch64" => ArchTarget::aarch64(packages),
         other => anyhow::bail!("unsupported arch: {}", other),
     };
 
